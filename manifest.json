@@ -1,0 +1,37 @@
+{
+  "name": "Smart Converter Tools",
+  "short_name": "SmartTools",
+  "description": "130+ Free Browser-Based PDF, Image, AI, Finance & Daily Utility Tools",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#FFFBF5",
+  "theme_color": "#000080",
+  "lang": "en-IN",
+  "categories": [
+    "utilities",
+    "productivity",
+    "tools"
+  ],
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
