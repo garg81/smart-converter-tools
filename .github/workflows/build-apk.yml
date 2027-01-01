@@ -32,15 +32,10 @@ jobs:
 
       - name: Generate Android project & icons
         run: |
+          python3 -m pip install --quiet pillow
           python3 - << 'PYEOF'
-          import os, subprocess, textwrap
-
-          # Ensure Pillow is available for icon resizing
-          try:
-              from PIL import Image
-          except ImportError:
-              subprocess.check_call(["pip", "install", "pillow"])
-              from PIL import Image
+          import os, textwrap
+          from PIL import Image
 
           root = "android-app"
           pkg_dir = os.path.join(root, "app/src/main/java/com/garg81/smartconvertertools")
