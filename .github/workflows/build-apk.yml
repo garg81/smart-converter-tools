@@ -44,15 +44,20 @@ jobs:
           for sub in ["values", "mipmap-anydpi-v26", "mipmap-mdpi", "mipmap-hdpi", "mipmap-xhdpi", "mipmap-xxhdpi", "mipmap-xxxhdpi"]:
               os.makedirs(os.path.join(res_dir, sub), exist_ok=True)
 
-          # Resize icons from repo root (falls back to icon-512.png if maskable missing)
+          # Resize icons from repo root with proper Android Adaptive Icon safe-zone padding
           src_any = Image.open("icon-512.png").convert("RGB")
-          src_mask = Image.open("icon-maskable-512.png" if os.path.exists("icon-maskable-512.png") else "icon-512.png").convert("RGB")
           for density, size in [("mdpi", 48), ("hdpi", 72), ("xhdpi", 96), ("xxhdpi", 144), ("xxxhdpi", 192)]:
               src_any.resize((size, size), Image.Resampling.LANCZOS).save(os.path.join(res_dir, f"mipmap-{density}/ic_launcher.png"))
               src_any.resize((size, size), Image.Resampling.LANCZOS).save(os.path.join(res_dir, f"mipmap-{density}/ic_launcher_round.png"))
-              # Adaptive icon foreground canvas is 108dp
+              # Adaptive icon foreground canvas is 108dp; Android masks to center 72dp (66.7%).
+              # Place icon-512.png at 62% of 108dp on pure black so the full circle sits cleanly inside the mask!
               fg_size = int(round(size * 108 / 48))
-              src_mask.resize((fg_size, fg_size), Image.Resampling.LANCZOS).save(os.path.join(res_dir, f"mipmap-{density}/ic_launcher_foreground.png"))
+              inner = int(round(fg_size * 0.62))
+              fg_canvas = Image.new("RGB", (fg_size, fg_size), (0, 0, 0))
+              resized = src_any.resize((inner, inner), Image.Resampling.LANCZOS)
+              off = (fg_size - inner) // 2
+              fg_canvas.paste(resized, (off, off))
+              fg_canvas.save(os.path.join(res_dir, f"mipmap-{density}/ic_launcher_foreground.png"))
 
           def write(path, content):
               os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -102,9 +107,9 @@ jobs:
               defaultConfig {
                   applicationId "com.garg81.smartconvertertools"
                   minSdk 24
-                  targetSdk 35
-                  versionCode 1
-                  versionName "1.0"
+                  targetSdk 34
+                  versionCode 2
+                  versionName "1.1"
               }
 
               buildTypes {
@@ -256,11 +261,16 @@ jobs:
               @Override
               protected void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
-                  applyLightSystemBars();
-
+                  try {
                   webView = new WebView(this);
                   webView.setBackgroundColor(Color.parseColor("#FFFBF5"));
                   setContentView(webView);
+                  webView.post(new Runnable() {
+                      @Override
+                      public void run() {
+                          applyLightSystemBars();
+                      }
+                  });
 
                   WebSettings s = webView.getSettings();
                   s.setJavaScriptEnabled(true);
@@ -413,28 +423,39 @@ jobs:
                   } else {
                       webView.loadUrl(APP_URL);
                   }
+                  } catch (Throwable t) {
+                      android.widget.TextView tv = new android.widget.TextView(this);
+                      tv.setPadding(48, 96, 48, 48);
+                      tv.setTextColor(Color.BLACK);
+                      tv.setBackgroundColor(Color.parseColor("#FFFBF5"));
+                      tv.setText("App startup error:\n" + t.getClass().getSimpleName() + ": " + t.getMessage());
+                      setContentView(tv);
+                  }
               }
 
               private void applyLightSystemBars() {
-                  Window w = getWindow();
-                  int cream = Color.parseColor("#FFFBF5");
-                  w.setStatusBarColor(cream);
-                  w.setNavigationBarColor(cream);
-                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                      WindowInsetsController ic = w.getInsetsController();
-                      if (ic != null) {
-                          ic.setSystemBarsAppearance(
-                                  WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
-                                  WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+                  try {
+                      Window w = getWindow();
+                      if (w == null) return;
+                      int cream = Color.parseColor("#FFFBF5");
+                      w.setStatusBarColor(cream);
+                      w.setNavigationBarColor(cream);
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                          WindowInsetsController ic = w.getInsetsController();
+                          if (ic != null) {
+                              ic.setSystemBarsAppearance(
+                                      WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
+                                      WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+                              );
+                          }
+                      } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                          w.getDecorView().setSystemUiVisibility(
+                                  View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
                           );
+                      } else {
+                          w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
                       }
-                  } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                      w.getDecorView().setSystemUiVisibility(
-                              View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
-                      );
-                  } else {
-                      w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
-                  }
+                  } catch (Throwable ignored) {}
               }
 
               private void injectHelpers(WebView view) {
